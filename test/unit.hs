@@ -93,6 +93,12 @@ tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
         ["Übelacker", "Üxküll", "Uell", "Ülle", "Udet", "Uffenbach", "Ueve"]
         @?=
         ["Udet", "Übelacker", "Uell", "Ülle", "Ueve", "Üxküll", "Uffenbach"]
+    , testCase "ja ア イ" $
+        collate "ja" "\x30A2" "\x30A4" @?= LT
+    , testCase "ja prolonged sound mark (カーイ カアア)" $
+        collate "ja" "\x30AB\x30FC\x30A4" "\x30AB\x30A2\x30A2" @?= GT
+    , testCase "ja iteration mark (カヽ カア)" $
+        collate "ja" "\x30AB\x30FD" "\x30AB\x30A2" @?= GT
     , testCase "zh-u-co-pinyin" $
         collate "zh-u-co-pinyin" "\x963F" "\x5475"  @?= LT
     , testCase "zh-u-co-stroke" $

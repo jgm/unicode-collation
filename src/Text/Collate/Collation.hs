@@ -291,7 +291,11 @@ parseCollation = foldl' processLine mempty . T.lines
         isIgnorable _       = False
     in case map TR.hexadecimal $ filter (not . T.null)
                                   (T.split isSep t) of
-              [Right (x,_), Right (y,_), Right (z,_)]
+              -- Some tailorings (ja, ko) have a fourth weight, which
+              -- we ignore, as Unicode::Collate does except with
+              -- non-ignorable variable weighting.
+              (Right (x,_) : Right (y,_) : Right (z,_) : ws)
+                | length ws <= 1
                 -> CollationElement isVariable x y z
                                     (if isVariable || isIgnorable (x,y,z)
                                         then 0
