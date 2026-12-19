@@ -60,7 +60,9 @@ tailorings =
   ,("hy", decode $(genCollation "data/tailorings/hy.txt"))
   ,("ig", decode $(genCollation "data/tailorings/ig.txt"))
   ,("is", decode $(genCollation "data/tailorings/is.txt"))
-  ,("ja", decode $(genCollation "data/tailorings/ja.txt"))
+  ,("ja", applyCJKOverrides
+            (decode $(genCJKOverrides "data/cjk/JISX0208.txt")) $
+            decode $(genCollation "data/tailorings/ja.txt"))
   ,("kk", decode $(genCollation "data/tailorings/kk.txt"))
   ,("kl", decode $(genCollation "data/tailorings/kl.txt"))
   ,("kn", decode $(genCollation "data/tailorings/kn.txt"))

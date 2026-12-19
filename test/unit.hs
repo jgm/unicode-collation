@@ -99,6 +99,10 @@ tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
         collate "ja" "\x30AB\x30FC\x30A4" "\x30AB\x30A2\x30A2" @?= GT
     , testCase "ja iteration mark (カヽ カア)" $
         collate "ja" "\x30AB\x30FD" "\x30AB\x30A2" @?= GT
+    , testCase "ja JIS X 0208 kanji order (亜 一)" $
+        collate "ja" "\x4E9C" "\x4E00" @?= LT
+    , testCase "ja JIS X 0208 kanji before others (弌 丂)" $
+        collate "ja" "\x5F0C" "\x4E02" @?= LT
     , testCase "zh-u-co-pinyin" $
         collate "zh-u-co-pinyin" "\x963F" "\x5475"  @?= LT
     , testCase "zh-u-co-stroke" $
