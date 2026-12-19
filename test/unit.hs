@@ -22,12 +22,14 @@ main :: IO ()
 main = do
   conformanceTree <- conformanceTests
   coverageTree <- implicitWeightCoverageTests
-  defaultMain (tests conformanceTree coverageTree)
+  normalizationTree <- normalizationTests
+  defaultMain (tests conformanceTree coverageTree normalizationTree)
 
-tests :: TestTree -> TestTree -> TestTree
-tests conformanceTree coverageTree = testGroup "Tests"
+tests :: TestTree -> TestTree -> TestTree -> TestTree
+tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
   [ conformanceTree
   , coverageTree
+  , normalizationTree
   , testCase "Sorting test 1" $
     sortBy (collate ourCollator) ["hi", "hit", "hít", "hat", "hot",
                        "naïve", "nag", "name"] @?=
@@ -117,11 +119,6 @@ tests conformanceTree coverageTree = testGroup "Tests"
         (optLang . collatorOptions) "es-u-co-nonexist-kb" @?=
           Just (Lang "es" Nothing Nothing [] [] [])
     ]
-  , testGroup "Normalization"
-    [ testProperty "toNFD agrees with unicode-transforms"
-         (\cs -> toNFD (map ord cs) ==
-           (map ord . T.unpack . N.normalize N.NFD . T.pack) cs)
-    ]
   ]
 
 emptyLang :: Lang
@@ -207,6 +204,43 @@ implicitWeightCoverageTests = do
             ++ " affected):\n"
             ++ unlines [ printf "  U+%05X -> primary %04X" cp w
                        | (cp, w) <- take 40 bad ]
+
+-- | unicode-transforms may use a newer version of the Unicode data
+-- than the one we ship, so we only compare results on code points
+-- that are assigned in our @data\/UnicodeData.txt@.
+normalizationTests :: IO TestTree
+normalizationTests = do
+  ucd <- B8.readFile "data/UnicodeData.txt"
+  let ranges = assignedRanges ucd
+      assigned c = any (\(lo, hi) -> ord c >= lo && ord c <= hi) ranges
+  return $ testGroup "Normalization"
+    [ testProperty "toNFD agrees with unicode-transforms"
+         (\cs -> let cs' = filter assigned cs
+                 in toNFD (map ord cs') ==
+                    (map ord . T.unpack . N.normalize N.NFD . T.pack) cs')
+    , testCase "toNFD U+16D68 KIRAT RAI VOWEL SIGN AI" $
+        toNFD [0x16D68] @?= [0x16D67, 0x16D67]
+    , testCase "toNFD U+105C9 TODHRI LETTER EI" $
+        toNFD [0x105C9] @?= [0x105D2, 0x0307]
+    ]
+
+-- | Parse the code points assigned in @UnicodeData.txt@ into a list
+-- of inclusive ranges, merging adjacent ones.
+assignedRanges :: B8.ByteString -> [(Int, Int)]
+assignedRanges = merge . go . mapMaybe entry . B8.lines
+ where
+  entry ln =
+    case T.splitOn ";" (TE.decodeLatin1 ln) of
+      (cpF : nameF : _) -> (\cp -> (cp, nameF)) <$> hexInt cpF
+      _ -> Nothing
+  go ((lo, nameF) : (hi, _) : rest)
+    | ", First>" `T.isSuffixOf` nameF = (lo, hi) : go rest
+  go ((cp, _) : rest) = (cp, cp) : go rest
+  go [] = []
+  merge ((a, b) : (c, d) : rest)
+    | c == b + 1 = merge ((a, d) : rest)
+  merge (r : rest) = r : merge rest
+  merge [] = []
 
 -- | Primary weight assigned to a single code point (head of its sort key).
 implicitPrimary :: Int -> Int
