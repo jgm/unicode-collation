@@ -99,6 +99,15 @@ tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
         collate "ja" "\x30AB\x30FC\x30A4" "\x30AB\x30A2\x30A2" @?= GT
     , testCase "ja iteration mark (カヽ カア)" $
         collate "ja" "\x30AB\x30FD" "\x30AB\x30A2" @?= GT
+    , testCase "ja hiragana before katakana (あ ア)" $
+        collate "ja" "\x3042" "\x30A2" @?= LT
+    , testCase "ja sorted kana list" $
+        sortBy (collate "ja")
+        ["カナア", "カナ", "かナ", "かな"]
+        @?=
+        ["かな", "かナ", "カナ", "カナア"]
+    , testCase "ja-u-ka-shifted ignores explicit level 4 (あ ア)" $
+        collate "ja-u-ka-shifted" "\x3042" "\x30A2" @?= EQ
     , testCase "ja JIS X 0208 kanji order (亜 一)" $
         collate "ja" "\x4E9C" "\x4E00" @?= LT
     , testCase "ja JIS X 0208 kanji before others (弌 丂)" $

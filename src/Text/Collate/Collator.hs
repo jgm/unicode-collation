@@ -307,10 +307,11 @@ doVariable useL4 afterVariable (e:es)
   , afterVariable
     = e{ collationL1 = 0, collationL2 = 0, collationL3 = 0, collationL4 = 0 }
        : doVariable useL4 afterVariable es
-  | collationL1 e /= 0
-  , not (collationVariable e)
-  , useL4
+  | useL4
+  , collationL1 e /= 0 || collationL2 e /= 0 || collationL3 e /= 0
   = e{ collationL4 = 0xFFFF } : doVariable useL4 False es
+  | useL4
+  = e{ collationL4 = 0 } : doVariable useL4 False es
   | otherwise
     = e : doVariable useL4 False es
 
@@ -327,11 +328,11 @@ mkSortKey opts elts = SortKey $
     l3s = filter (/=0) $ map ((if optUpperBeforeLower opts
                                   then switchUpperAndLower
                                   else id) . collationL3) elts
+    -- With NonIgnorable and Blanked, the only nonzero level 4
+    -- weights are explicit ones from a tailoring (e.g. ja).
     l4s = case optVariableWeighting opts of
-             NonIgnorable -> []
-             Blanked      -> []
              ShiftTrimmed -> trimTrailingFFFFs l4s'
-             Shifted      -> l4s'
+             _            -> l4s'
     l4s' = filter (/=0) $ map collationL4 elts
     switchUpperAndLower 0x0002 = 0x0008
     switchUpperAndLower 0x0008 = 0x0002

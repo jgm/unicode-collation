@@ -250,8 +250,8 @@ isCjkUnifiedIdeograph cp = cp >= 0x4E00 && cp <= 0x9FFF
 
 calculateImplicitWeight :: Int -> [CollationElement]
 calculateImplicitWeight cp =
-  [CollationElement False (fromIntegral aaaa) 0x0020 0x0002 0xFFFF,
-   CollationElement False (fromIntegral bbbb) 0 0 0xFFFF]
+  [CollationElement False (fromIntegral aaaa) 0x0020 0x0002 0,
+   CollationElement False (fromIntegral bbbb) 0 0 0]
  where
   (aaaa, bbbb) =
     case cp of
@@ -287,19 +287,16 @@ parseCollation = foldl' processLine mempty . T.lines
          | otherwise   -> parseContents contents : go rest
   parseContents t =
     let isVariable = not (T.null t) && T.head t == '*'
-        isIgnorable (0,0,0) = True
-        isIgnorable _       = False
     in case map TR.hexadecimal $ filter (not . T.null)
                                   (T.split isSep t) of
-              -- Some tailorings (ja, ko) have a fourth weight, which
-              -- we ignore, as Unicode::Collate does except with
-              -- non-ignorable variable weighting.
-              (Right (x,_) : Right (y,_) : Right (z,_) : ws)
-                | length ws <= 1
-                -> CollationElement isVariable x y z
-                                    (if isVariable || isIgnorable (x,y,z)
-                                        then 0
-                                        else 0xFFFF)
+              [Right (x,_), Right (y,_), Right (z,_)]
+                -> CollationElement isVariable x y z 0
+              -- Some tailorings (ja, ko) specify an explicit fourth
+              -- weight.  Like Unicode::Collate, we use it only with
+              -- non-ignorable or blanked variable weighting; with
+              -- shifted weighting it is replaced (see doVariable).
+              [Right (x,_), Right (y,_), Right (z,_), Right (w,_)]
+                -> CollationElement isVariable x y z w
               _ -> CollationElement isVariable 0 0 0 0
   isSep '*' = True
   isSep '.' = True
