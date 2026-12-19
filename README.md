@@ -191,12 +191,15 @@ is not suported
 
 ## Data files
 
-Version 13.0.0 of the Unicode data is used:
-<http://www.unicode.org/Public/UCA/13.0.0/>
+Version 16.0.0 of the Unicode data is used:
+<http://www.unicode.org/Public/UCA/16.0.0/>
 
 Locale-specific tailorings are derived from the Perl
 module Unicode::Collate:
 https://cpan.metacpan.org/authors/id/S/SA/SADAHIRO/Unicode-Collate-1.29.tar.gz
+That module is based on DUCET 13.0.0, so the weights in its
+tailorings have been remapped to the corresponding DUCET 16.0.0
+weights.
 
 ## Executable
 

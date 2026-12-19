@@ -14,8 +14,15 @@ clean:
 
 tailorings: $(TAILORINGS) $(CJK)
 
-data/tailorings/%.txt: Unicode-Collate-1.29/Collate/Locale/%.pl
-	awk '/^ENTRY/{exit} f; /ENTRY/{f=1}' $< > $@
+# Unicode::Collate's tailorings use DUCET 13.0.0 weights, so we
+# remap them to the weights of the DUCET in data/allkeys.txt.
+data/tailorings/%.txt: Unicode-Collate-1.29/Collate/Locale/%.pl allkeys-13.0.0.txt data/allkeys.txt
+	awk '/^ENTRY/{exit} f; /ENTRY/{f=1}' $< > $@.tmp
+	python3 scripts/remap-tailoring.py allkeys-13.0.0.txt data/allkeys.txt $@.tmp $@
+	rm $@.tmp
+
+allkeys-13.0.0.txt:
+	curl -fsSL -o $@ https://www.unicode.org/Public/UCA/13.0.0/allkeys.txt
 
 data/cjk/%.txt: Unicode-Collate-1.29/Collate/CJK/%.pm
 	awk '/^__END__/{exit} f; /^__DATA__/{f=1}' $< > $@

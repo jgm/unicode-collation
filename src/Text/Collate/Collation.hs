@@ -217,14 +217,14 @@ getCollationElements collation = go
 -- see 10.1.3, Implicit Weights
 -- from allkeys.txt:
 -- @implicitweights 17000..18AFF; FB00 # Tangut and Tangut Components
--- @implicitweights 18D00..18D8F; FB00 # Tangut Supplement
+-- @implicitweights 18D00..18D7F; FB00 # Tangut Supplement
 -- @implicitweights 1B170..1B2FF; FB01 # Nushu
 -- @implicitweights 18B00..18CFF; FB02 # Khitan Small Script
 -- from PropList.txt in unicode data:
 isUnifiedIdeograph :: Int -> Bool
 isUnifiedIdeograph cp =
      (cp >= 0x3400  && cp <= 0x4DBF)
-  || (cp >= 0x4E00  && cp <= 0x9FFC)
+  || (cp >= 0x4E00  && cp <= 0x9FFF)
   || (cp >= 0xFA0E  && cp <= 0xFA0F)
   || cp == 0xFA11
   || (cp >= 0xFA13  && cp <= 0xFA14)
@@ -232,12 +232,14 @@ isUnifiedIdeograph cp =
   || cp == 0xFA21
   || (cp >= 0xFA23  && cp <= 0xFA24)
   || (cp >= 0xFA27  && cp <= 0xFA29)
-  || (cp >= 0x20000 && cp <= 0x2A6DD)
-  || (cp >= 0x2A700 && cp <= 0x2B734)
+  || (cp >= 0x20000 && cp <= 0x2A6DF)
+  || (cp >= 0x2A700 && cp <= 0x2B739)
   || (cp >= 0x2B740 && cp <= 0x2B81D)
   || (cp >= 0x2B820 && cp <= 0x2CEA1)
   || (cp >= 0x2CEB0 && cp <= 0x2EBE0)
+  || (cp >= 0x2EBF0 && cp <= 0x2EE5D)
   || (cp >= 0x30000 && cp <= 0x3134A)
+  || (cp >= 0x31350 && cp <= 0x323AF)
 
 -- from Blocks.txt in unicode data:
 isCjkCompatibilityIdeograph :: Int -> Bool
@@ -255,7 +257,7 @@ calculateImplicitWeight cp =
     case cp of
     _ | cp >= 0x17000 , cp <= 0x18AFF -- Tangut and Tangut Components
         -> (0xFB00, (cp - 0x17000) .|. 0x8000)
-      | cp >= 0x18D00 , cp <= 0x18D8F -- Tangut Supplement
+      | cp >= 0x18D00 , cp <= 0x18D7F -- Tangut Supplement
         -> (0xFB00, (cp - 0x17000) .|. 0x8000)
       | cp >= 0x1B170 , cp <= 0x1B2FF -- Nushu
         -> (0xFB01, (cp - 0x1B170) .|. 0x8000)
