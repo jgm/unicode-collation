@@ -2,6 +2,54 @@
 
 `unicode-collation` uses [PVP Versioning](https://pvp.haskell.org).
 
+## Unreleased
+
+  * Update to Unicode 16.0.0 (#21).  `data/allkeys.txt`,
+    `data/UnicodeData.txt`, and the UCA conformance tests are now
+    version 16.0.0, and the hard-coded implicit weight ranges are
+    updated accordingly (CJK Extensions H and I are added, several
+    CJK ranges are extended, and the Tangut Supplement range is
+    shortened).  Note that sort keys change for most strings.
+
+  * Remap tailorings to DUCET 16.0.0 weights.  The tailorings are
+    derived from the Perl module Unicode::Collate, which is based on
+    DUCET 13.0.0.  The new script `scripts/remap-tailoring.py`
+    translates their weights into DUCET 16.0.0 weight space, and the
+    Makefile's `tailorings` target now uses it.  A few orderings
+    change because DUCET 16.0.0 itself changed the weights of some
+    characters (e.g. R ROTUNDA is now a secondary variant of r).
+
+  * Fix parsing of collation elements with four weights.  Elements
+    with an explicit fourth weight were treated as completely
+    ignorable.  This affected the ja and ko tailorings, and made
+    most of the ja tailoring ineffective (e.g. ア and イ compared
+    equal).
+
+  * Use explicit level 4 weights with non-ignorable and blanked
+    variable weighting, as Unicode::Collate does.  The ja tailoring
+    uses these to put hiragana before katakana when they are
+    otherwise equal, so with the default settings
+    `collate "ja" "あ" "ア"` is now `LT` rather than `EQ`.  Use
+    `ja-u-ka-shifted` to get the old behavior.  Sort keys for
+    collations without explicit level 4 weights (all but ja and ko)
+    are unaffected.
+
+  * ja: order kanji by JIS X 0208, as Unicode::Collate does.
+    JIS X 0208 kanji now sort first, in JIS order, followed by
+    other kanji in code point order.  The data for this was
+    already included but was not being used.
+
+  * Test suite: only compare `toNFD` with unicode-transforms on code
+    points assigned in our Unicode data, and require
+    unicode-transforms >= 0.4 and unicode-data >= 0.7 (Unicode 16.0.0)
+    (#21).
+
+  * Guard `foldl'` import under CPP.
+
+  * Remove stack.yaml and the `tested-with` stanza.
+
+  * CI: use reusable workflow, build with `-fexecutable`.
+
 ## 0.1.3.7
 
   * Docs: recommend `sortOn (sortKey c)` over `sortBy (collate c)`.
