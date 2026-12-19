@@ -20,8 +20,7 @@ category:            Text
 build-type:          Simple
 extra-doc-files:     README.md
                      CHANGELOG.md
-extra-source-files:  stack.yaml
-                     data/allkeys.txt
+extra-source-files:  data/allkeys.txt
                      data/UnicodeData.txt
                      data/tailorings/*.txt
                      data/cjk/*.txt
