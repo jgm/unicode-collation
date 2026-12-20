@@ -243,9 +243,9 @@ collatorFor lang = mkCollator opts collation
                  Just "false"    -> False
                  _               -> True }
     (langUsed, collation) =
-      case lookupLang lang tailorings of
+      case lookupLang lang tailoredCollations of
         Nothing            -> (Nothing, ducetCollation)
-        Just (l,tailoring) -> (Just l, ducetCollation <> tailoring)
+        Just (l,coll)      -> (Just l, coll)
     exts = langExtensions lang
 
 -- | Returns a collator constructed using the collation and

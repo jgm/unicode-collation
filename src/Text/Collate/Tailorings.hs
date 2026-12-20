@@ -2,7 +2,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Text.Collate.Tailorings
  ( ducetCollation
- , tailorings )
+ , tailorings
+ , tailoredCollations )
 where
 
 import Text.Collate.Lang
@@ -20,6 +21,13 @@ applyCJKOverrides cps coll = foldr addElt coll (zip cps [0x8000..])
  where
   addElt (cp, weight) = insertElements [cp]
                          [CollationElement False weight 0x0020 0x0002 0x0000]
+
+-- | Like 'tailorings', but with each tailoring already applied to
+-- 'ducetCollation'.  Since this is a top-level value, each merged
+-- collation is computed at most once, the first time it is used.
+tailoredCollations :: [(Lang, Collation)]
+tailoredCollations = [(lang, ducetCollation <> tailoring)
+                     | (lang, tailoring) <- tailorings]
 
 -- | An association list matching 'Lang's with tailored 'Collation's.
 tailorings :: [(Lang, Collation)]
