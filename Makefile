@@ -4,7 +4,7 @@ CJK=$(patsubst %,data/cjk/%.txt, Big5 GB2312 JISX0208 Pinyin Stroke Zhuyin)
 test:
 	cabal build --enable-tests -fexecutable
 	cabal test unit --test-option=--hide-successes
-	cabal run doctests -fdoctests
+	cabal run doctests -fdoctests --write-ghc-environment-files=always
 
 bench:
 	cabal bench --benchmark-options="+RTS -T -RTS"
