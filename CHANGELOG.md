@@ -39,6 +39,16 @@
     other kanji in code point order.  The data for this was
     already included but was not being used.
 
+  * Cache tailored collations.  `collatorFor` used to merge the
+    tailoring into the DUCET table on every call (several ms for
+    ja or zh); the merged tables are now computed once per process.
+
+  * Speed up normalization.  Code points with no canonical
+    decomposition and a zero combining class (almost all of them)
+    are now detected with a fast bitmap check, rather than map
+    lookups.  This makes `sortKey` about 20-30% faster on CJK and
+    Hangul text and text with combining marks.
+
   * Test suite: only compare `toNFD` with unicode-transforms on code
     points assigned in our Unicode data, and require
     unicode-transforms >= 0.4 and unicode-data >= 0.7 (Unicode 16.0.0)
