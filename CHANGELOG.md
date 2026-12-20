@@ -2,7 +2,7 @@
 
 `unicode-collation` uses [PVP Versioning](https://pvp.haskell.org).
 
-## Unreleased
+## 0.1.4
 
   * Update to Unicode 16.0.0 (#21).  `data/allkeys.txt`,
     `data/UnicodeData.txt`, and the UCA conformance tests are now
