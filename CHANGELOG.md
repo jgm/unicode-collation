@@ -46,8 +46,8 @@
   * Speed up normalization.  Code points with no canonical
     decomposition and a zero combining class (almost all of them)
     are now detected with a fast bitmap check, rather than map
-    lookups.  This makes `sortKey` about 20-30% faster on CJK and
-    Hangul text and text with combining marks.
+    lookups.  This speeds up collation of non-Latin text: e.g.,
+    `collate` is about 20% faster on CJK text.
 
   * Test suite: only compare `toNFD` with unicode-transforms on code
     points assigned in our Unicode data, and require
