@@ -48,8 +48,6 @@
 
   * Remove stack.yaml and the `tested-with` stanza.
 
-  * CI: use reusable workflow, build with `-fexecutable`.
-
 ## 0.1.3.7
 
   * Docs: recommend `sortOn (sortKey c)` over `sortBy (collate c)`.
