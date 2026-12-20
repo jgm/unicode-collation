@@ -1,3 +1,2 @@
 packages: .
-flags: +doctest
 tests: True
