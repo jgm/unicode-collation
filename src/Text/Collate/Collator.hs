@@ -2,13 +2,9 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TemplateHaskell #-}
-{-# LANGUAGE PatternSynonyms #-}
-{-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE ViewPatterns #-}
 module Text.Collate.Collator
   ( Collator(..)
-  , SortKey(SortKey)
-  , sortKeyWeights
+  , SortKey(..)
   , renderSortKey
   , VariableWeighting(..)
   , rootCollator
@@ -30,12 +26,7 @@ import Text.Collate.Tailorings
 import Text.Collate.Collation (getCollationElements, Collation(..),
                                CollationElement(..))
 import Text.Collate.Normalize (toNFD)
-import Data.Word (Word8, Word16)
-import Data.Bits (shiftL, shiftR, (.|.))
-import qualified Data.ByteString.Internal as BI
-import qualified Data.ByteString.Short as SBS
-import Foreign.Ptr (Ptr)
-import Foreign.Storable (pokeByteOff)
+import Data.Word (Word16)
 import Data.String
 import qualified Data.Text as T
 import Data.Text (Text)
@@ -84,30 +75,8 @@ showWordList ws =
     "[" ++ intercalate ","
             (map (printf "0x%04X" . (fromIntegral :: Word16 -> Int)) ws) ++ "]"
 
--- | A sort key, consisting of a sequence of 16-bit weights.  Sort keys
--- are stored in a compact form, so they can be compared efficiently.
--- Use the 'SortKey' pattern to construct a sort key from a list of
--- weights or to deconstruct one into its weights.
-newtype SortKey = SortKeyBytes SBS.ShortByteString
-  -- The weights are stored big-endian, so that comparing the bytes
-  -- lexicographically is the same as comparing the weights.
+newtype SortKey = SortKey [Word16]
   deriving (Eq, Ord)
-
--- | Construct or deconstruct a 'SortKey' using a list of weights.
-pattern SortKey :: [Word16] -> SortKey
-pattern SortKey ws <- (sortKeyWeights -> ws)
-  where SortKey ws = SortKeyBytes (SBS.pack (concatMap toBytes ws))
-          where toBytes w = [fromIntegral (w `shiftR` 8), fromIntegral w]
-{-# COMPLETE SortKey #-}
-
--- | The weights in a 'SortKey'.
-sortKeyWeights :: SortKey -> [Word16]
-sortKeyWeights (SortKeyBytes bs) = go 0
- where
-  len = SBS.length bs
-  go i | i + 1 < len = ((fromIntegral (SBS.index bs i) `shiftL` 8) .|.
-                         fromIntegral (SBS.index bs (i + 1))) : go (i + 2)
-       | otherwise = []
 
 instance Show SortKey where
  show (SortKey ws) = "SortKey " ++ showWordList ws
@@ -283,29 +252,30 @@ collatorFor lang = mkCollator opts collation
 -- variable weighting specified in the options.
 mkCollator :: CollatorOptions -> Collation -> Collator
 mkCollator opts collation =
-  -- collate compares lazily constructed lists of weights rather than
-  -- 'SortKey's, so that it can stop as soon as a difference is found.
   Collator { collate = \x y -> if x == y  -- optimization
                                   then EQ
-                                  else comparing (weights . textCodePoints) x y
+                                  else comparing sortKey' x y
            , collateWithUnpacker
                      = \unpack x y
                             -> if x == y
                                   then EQ
-                                  else comparing (weights . map ord . unpack) x y
-           , sortKey = mkSortKey opts . elements . textCodePoints
+                                  else comparing (sortKeyFromCodePoints' . map ord . unpack)
+                                         x y
+           , sortKey = sortKey'
            , collatorOptions = opts
            , collatorCollation = collation
            }
  where
-  weights = mkSortKeyWeights opts . elements
-  textCodePoints = T.foldr ((:) . ord) []
-  elements =
-      handleVariable (optVariableWeighting opts)
+  sortKey' =
+      sortKeyFromCodePoints'
+    . T.foldr ((:) . ord) []
+  sortKeyFromCodePoints' =
+      mkSortKey opts
+    . handleVariable (optVariableWeighting opts)
     . getCollationElements collation
-    . (if optNormalize opts
-          then toNFD
-          else id)
+    . if optNormalize opts
+         then toNFD
+         else id
 
 handleVariable :: VariableWeighting -> [CollationElement] -> [CollationElement]
 handleVariable NonIgnorable = id
@@ -345,100 +315,28 @@ doVariable useL4 afterVariable (e:es)
   | otherwise
     = e : doVariable useL4 False es
 
--- | Construct the weights of a sort key from collation elements.
--- The result is produced lazily.  'mkSortKey' must produce the same
--- weights.
-mkSortKeyWeights :: CollatorOptions -> [CollationElement] -> [Word16]
-mkSortKeyWeights opts elts =
+mkSortKey :: CollatorOptions -> [CollationElement] -> SortKey
+mkSortKey opts elts = SortKey $
     l1s ++ (0:l2s) ++ (0:l3s) ++ if null l4s
                                     then []
                                     else 0:l4s
   where
     l1s = filter (/=0) $ map collationL1 elts
-    l2s = filter (/=0) $ map collationL2 $ level2Elements opts elts
-    l3s = filter (/=0) $ map (level3Weight opts) elts
+    l2s = (if optFrenchAccents opts
+              then reverse
+              else id) $ filter (/=0) $ map collationL2 elts
+    l3s = filter (/=0) $ map ((if optUpperBeforeLower opts
+                                  then switchUpperAndLower
+                                  else id) . collationL3) elts
     -- With NonIgnorable and Blanked, the only nonzero level 4
     -- weights are explicit ones from a tailoring (e.g. ja).
     l4s = case optVariableWeighting opts of
              ShiftTrimmed -> trimTrailingFFFFs l4s'
              _            -> l4s'
     l4s' = filter (/=0) $ map collationL4 elts
-
--- | Construct a packed 'SortKey' from collation elements.  We count
--- the weights in each level first, so that we can write them directly
--- into a buffer of the right size.
-mkSortKey :: CollatorOptions -> [CollationElement] -> SortKey
-mkSortKey opts elts =
-  case countWeights (optVariableWeighting opts == ShiftTrimmed) elts of
-    Counts n1 n2 n3 n4 ->
-      let total = n1 + 1 + n2 + 1 + n3 + (if n4 > 0 then 1 + n4 else 0)
-      in SortKeyBytes $ SBS.toShort $ BI.unsafeCreate (2 * total) $ \p -> do
-        o1 <- writeWeights collationL1 p 0 n1 elts
-        pokeWord16 p o1 0
-        o2 <- writeWeights collationL2 p (o1 + 1) n2
-                (level2Elements opts elts)
-        pokeWord16 p o2 0
-        o3 <- writeWeights (level3Weight opts) p (o2 + 1) n3 elts
-        if n4 > 0
-           then do
-             pokeWord16 p o3 0
-             () <$ writeWeights collationL4 p (o3 + 1) n4 elts
-           else return ()
-
-data Counts = Counts !Int !Int !Int !Int
-
--- | Count the nonzero weights at each level.  If the first argument
--- is True, trailing 0xFFFF weights at level 4 are not counted.
-countWeights :: Bool -> [CollationElement] -> Counts
-countWeights trimFFFFs = go 0 0 0 0 0
- where
-  go !n1 !n2 !n3 !n4 !m4 [] = Counts n1 n2 n3 (if trimFFFFs then m4 else n4)
-  go !n1 !n2 !n3 !n4 !m4 (e:es) =
-    go (inc (collationL1 e) n1) (inc (collationL2 e) n2)
-       (inc (collationL3 e) n3) n4' m4' es
-   where
-    l4 = collationL4 e
-    n4' = inc l4 n4
-    -- m4 is the count up to the last level 4 weight that isn't 0xFFFF
-    m4' = if l4 == 0 || l4 == 0xFFFF then m4 else n4'
-  inc w n = if w == 0 then n else n + 1
-
--- | Write the first @n@ nonzero weights (as given by the accessor)
--- from a list of collation elements into the buffer, starting at
--- word offset @off@.  Return the word offset after the last weight
--- written.
-writeWeights :: (CollationElement -> Word16)
-             -> Ptr Word8 -> Int -> Int -> [CollationElement] -> IO Int
-writeWeights weight p = go
- where
-  go !off 0 _ = return off
-  go !off _ [] = return off
-  go !off k (e:es)
-    | w == 0    = go off k es
-    | otherwise = pokeWord16 p off w >> go (off + 1) (k - 1) es
-   where w = weight e
-{-# INLINE writeWeights #-}
-
--- | Write a big-endian 'Word16' at the given word offset.
-pokeWord16 :: Ptr Word8 -> Int -> Word16 -> IO ()
-pokeWord16 p off w = do
-  pokeByteOff p (2 * off) (fromIntegral (w `shiftR` 8) :: Word8)
-  pokeByteOff p (2 * off + 1) (fromIntegral w :: Word8)
-
--- | Collation elements in the order used for level 2 weights.
-level2Elements :: CollatorOptions -> [CollationElement] -> [CollationElement]
-level2Elements opts
-  | optFrenchAccents opts = reverse
-  | otherwise             = id
-
-level3Weight :: CollatorOptions -> CollationElement -> Word16
-level3Weight opts
-  | optUpperBeforeLower opts = switchUpperAndLower . collationL3
-  | otherwise                = collationL3
- where
-  switchUpperAndLower 0x0002 = 0x0008
-  switchUpperAndLower 0x0008 = 0x0002
-  switchUpperAndLower x      = x
+    switchUpperAndLower 0x0002 = 0x0008
+    switchUpperAndLower 0x0008 = 0x0002
+    switchUpperAndLower x      = x
 
 trimTrailingFFFFs :: [Word16] -> [Word16]
 trimTrailingFFFFs = reverse . dropWhile (== 0xFFFF) . reverse

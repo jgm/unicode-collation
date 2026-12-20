@@ -117,20 +117,6 @@ tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
     , testCase "zh-u-co-stroke" $
         collate "zh-u-co-stroke" "\x963F" "\x5475"  @?= GT
     ]
-  , testGroup "Sort keys" $
-    [ testProperty ("sortKey agrees with collate (" ++ name ++ ")") $
-        forAll sortKeyTestPair $ \(a, b) ->
-          compare (sortKey coll (T.pack a)) (sortKey coll (T.pack b))
-            == collate coll (T.pack a) (T.pack b)
-    | (name, coll) <- sortKeyTestCollators ]
-    ++
-    [ testProperty "SortKey round trip" $
-        forAll sortKeyTestString $ \a ->
-          let k = sortKey rootCollator (T.pack a)
-          in SortKey (sortKeyWeights k) == k
-    , testCase "SortKey pattern" $
-        sortKeyWeights (SortKey [0x1234, 0, 0xFFFF]) @?= [0x1234, 0, 0xFFFF]
-    ]
   , testCase "QuasiQuotes" $
        collate [collator|zh-u-co-pinyin|] "\x963F" "\x5475" @?= LT
   , testGroup "BCP 47 Lang parsing"
@@ -153,51 +139,6 @@ tests conformanceTree coverageTree normalizationTree = testGroup "Tests"
           Just (Lang "es" Nothing Nothing [] [] [])
     ]
   ]
-
--- | Collators exercising the different options that affect sort keys.
-sortKeyTestCollators :: [(String, Collator)]
-sortKeyTestCollators =
-  [ ("root", rootCollator)
-  , ("shifted", setVariableWeighting Shifted rootCollator)
-  , ("shift-trimmed", setVariableWeighting ShiftTrimmed rootCollator)
-  , ("blanked", setVariableWeighting Blanked rootCollator)
-  , ("French accents", setFrenchAccents True rootCollator)
-  , ("upper before lower", setUpperBeforeLower True rootCollator)
-  , ("ja", collatorFor "ja")
-  , ("ja shifted", collatorFor "ja-u-ka-shifted")
-  ]
-
--- | Short strings drawn from characters that produce varied sort keys:
--- letters in both cases, accents, punctuation and spaces (variable),
--- an ignorable character, kana (with explicit level 4 weights in ja),
--- and a CJK ideograph (implicit weights).
-sortKeyTestString :: Gen String
-sortKeyTestString = do
-  n <- choose (0, 6)
-  vectorOf n $ elements
-    "aAbBeE\xE9\xC9\x301\x308 -.,'\x200B\x3042\x30A2\x30FC\x4E00"
-
--- | A pair of strings, the second often a small variation of the first,
--- so that many pairs differ only at the lower levels.
-sortKeyTestPair :: Gen (String, String)
-sortKeyTestPair = do
-  a <- sortKeyTestString
-  b <- oneof [ sortKeyTestString
-             , variation a
-             , variation a >>= variation ]
-  return (a, b)
- where
-  variation s = do
-    i <- choose (0, length s)
-    let (pre, post) = splitAt i s
-    oneof [ (\c -> pre ++ c : post) <$> elements "-' \x200B\x301\x30FC"
-          , return (pre ++ drop 1 post)
-          , return (pre ++ map toUpper (take 1 post) ++ drop 1 post)
-          , return (pre ++ map toKana (take 1 post) ++ drop 1 post) ]
-  toKana '\x3042' = '\x30A2'
-  toKana '\x30A2' = '\x3042'
-  toKana 'e'      = '\xE9'
-  toKana c        = c
 
 emptyLang :: Lang
 emptyLang = Lang mempty mempty mempty mempty mempty mempty
