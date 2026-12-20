@@ -49,6 +49,20 @@
     lookups.  This makes `sortKey` about 20-30% faster on CJK and
     Hangul text and text with combining marks.
 
+  * Store sort keys in a packed representation.  `SortKey` is now
+    a newtype over a `ShortByteString` of big-endian 16-bit weights,
+    so sort keys take much less memory and are compared with a byte
+    comparison.  `SortKey` remains available as a (bidirectional)
+    pattern synonym, so existing code that constructs or matches on
+    `SortKey [Word16]` keeps working; `sortKeyWeights` is a new
+    function returning the weights.  `sortKey` builds keys directly
+    into a buffer, 15-30% faster than before, and `sortOn (sortKey c)`
+    on 200,000 strings uses 58-77% less memory.  `collate` still
+    compares lazily constructed weights, so it stops at the first
+    difference.  Note that, since packed keys are always computed in
+    full, `sortOn (sortKey c)` can be slower than before on inputs
+    where almost all strings differ in their first characters.
+
   * Test suite: only compare `toNFD` with unicode-transforms on code
     points assigned in our Unicode data, and require
     unicode-transforms >= 0.4 and unicode-data >= 0.7 (Unicode 16.0.0)

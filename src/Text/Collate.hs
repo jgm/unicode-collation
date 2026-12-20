@@ -145,8 +145,9 @@ module Text.Collate
        , collatorFor
        , collator
        , rootCollator
-       , SortKey(..)
+       , SortKey(SortKey)
        , sortKey
+       , sortKeyWeights
        , renderSortKey
        , VariableWeighting(..)
        , CollatorOptions(..)
@@ -171,7 +172,8 @@ import Text.Collate.Collator
       setVariableWeighting,
       rootCollator,
       Collator(collate, sortKey, collateWithUnpacker, collatorOptions),
-      SortKey(..),
+      SortKey(SortKey),
+      sortKeyWeights,
       CollatorOptions(..),
       collatorLang,
       VariableWeighting(..),
