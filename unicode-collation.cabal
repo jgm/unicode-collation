@@ -72,6 +72,7 @@ library
                        Text.Collate.Collation
                        Text.Collate.Collator
                        Text.Collate.CanonicalCombiningClass
+                       Text.Collate.CodePointSet
                        Text.Collate.TH
                        Text.Collate.Tailorings
                        Text.Collate.UnicodeData

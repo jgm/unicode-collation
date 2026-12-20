@@ -232,16 +232,43 @@ normalizationTests = do
   ucd <- B8.readFile "data/UnicodeData.txt"
   let ranges = assignedRanges ucd
       assigned c = any (\(lo, hi) -> ord c >= lo && ord c <= hi) ranges
+      nfd = map ord . T.unpack . N.normalize N.NFD . T.pack
+      -- code points that are decomposable or have a nonzero canonical
+      -- combining class, plus some Hangul syllables and plain starters
+      interesting = map chr (interestingCodePoints ucd) ++
+                    "a\xAC00\xAC01\xD7A3\x4E00"
+      isSurrogate cp = cp >= 0xD800 && cp <= 0xDFFF
   return $ testGroup "Normalization"
     [ testProperty "toNFD agrees with unicode-transforms"
          (\cs -> let cs' = filter assigned cs
-                 in toNFD (map ord cs') ==
-                    (map ord . T.unpack . N.normalize N.NFD . T.pack) cs')
+                 in toNFD (map ord cs') == nfd cs')
+    , testProperty "toNFD agrees with unicode-transforms (marks)"
+         (forAll (listOf (elements interesting)) $ \cs ->
+            toNFD (map ord cs) == nfd cs)
+    , testCase "toNFD agrees with unicode-transforms on each code point" $
+         case [ cp | (lo, hi) <- ranges, cp <- [lo .. hi]
+                   , not (isSurrogate cp)
+                   , toNFD [cp] /= nfd [chr cp] ] of
+           []  -> return ()
+           bad -> assertFailure $ "Mismatches: " ++
+                    unwords (map (printf "U+%04X") (take 20 bad))
     , testCase "toNFD U+16D68 KIRAT RAI VOWEL SIGN AI" $
         toNFD [0x16D68] @?= [0x16D67, 0x16D67]
     , testCase "toNFD U+105C9 TODHRI LETTER EI" $
         toNFD [0x105C9] @?= [0x105D2, 0x0307]
     ]
+
+-- | Code points in @UnicodeData.txt@ that have a canonical
+-- decomposition or a nonzero canonical combining class.
+interestingCodePoints :: B8.ByteString -> [Int]
+interestingCodePoints = mapMaybe entry . B8.lines
+ where
+  entry ln =
+    case T.splitOn ";" (TE.decodeLatin1 ln) of
+      (cpF : _ : _ : cccF : _ : decompF : _)
+        | cccF /= "0" || (not (T.null decompF) && T.head decompF /= '<')
+        -> hexInt cpF
+      _ -> Nothing
 
 -- | Parse the code points assigned in @UnicodeData.txt@ into a list
 -- of inclusive ranges, merging adjacent ones.

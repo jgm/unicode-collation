@@ -15,10 +15,17 @@ where
 import qualified Data.IntMap as M
 import Text.Collate.UnicodeData (genCanonicalDecompositionMap)
 import Text.Collate.CanonicalCombiningClass (canonicalCombiningClass)
+import qualified Text.Collate.CodePointSet as CPS
 import Data.List (sortOn)
 
 canonicalDecompositionMap :: M.IntMap [Int]
 canonicalDecompositionMap = $(genCanonicalDecompositionMap)
+
+-- | Set of code points with a canonical decomposition (excluding
+-- Hangul syllables, which are decomposed algorithmically), for a
+-- fast check in the common case.
+decomposable :: CPS.CodePointSet
+decomposable = CPS.fromList (M.keys canonicalDecompositionMap)
 
 -- | Lazily normalize a list of code points to its canonical decomposition (NFD).
 toNFD :: [Int] -> [Int]
@@ -29,24 +36,22 @@ rearrangeCombiningMarks = go
  where
   go [] = []
   go (c:cs) =
-    if canonicalCombiningClass c == 0
-       then c : reorderMarks cs
-       else reorderMarks (c:cs)
-  reorderMarks zs =
-    case break (\z -> canonicalCombiningClass z == 0) zs of
-      ([], ys)  -> go ys
-      ([x], ys) -> x : go ys
-      ([x1,x2], ys)
-        | canonicalCombiningClass x1 <= canonicalCombiningClass x2
-                    -> x1 : x2 : go ys
-        | otherwise -> x2 : x1 : go ys
-      (xs, ys)  -> sortOn canonicalCombiningClass xs ++ go ys
+    case canonicalCombiningClass c of
+      0  -> c : go cs
+      -- c is a non-starter: reorder it with the non-starters following it
+      cc -> case break (\z -> canonicalCombiningClass z == 0) cs of
+              ([], ys)  -> c : go ys
+              ([x], ys)
+                | cc <= canonicalCombiningClass x -> c : x : go ys
+                | otherwise -> x : c : go ys
+              (xs, ys)  -> sortOn canonicalCombiningClass (c:xs) ++ go ys
 
 recursivelyDecompose :: [Int] -> [Int]
 recursivelyDecompose = foldr go mempty
   where go c
           | c < 0xc0 = (c :)
           | isHangulSyllable c = decomposeHangulSyllable c
+          | not (CPS.member c decomposable) = (c :)
           | otherwise =
               case M.lookup c canonicalDecompositionMap of
                 Nothing -> (c :)
