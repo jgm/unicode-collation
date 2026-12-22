@@ -2,6 +2,22 @@
 
 `unicode-collation` uses [PVP Versioning](https://pvp.haskell.org).
 
+## 0.1.5
+
+  * Embed collation tables in a compact binary encoding.
+    Previously the tables were serialized with Data.Binary and
+    embedded as ordinary string literals. GHC stores these in
+    modified UTF-8, in which NUL and bytes >= 0x80 take two
+    bytes, and they had to be unpacked into a String and repacked
+    into a ByteString at runtime. The new module
+    Text.Collate.Serialize provides a compact encoding
+    (delta-encoded trie keys, varints, and only non-default
+    weights), and the TH splices now embed it as a primitive
+    string literal, wrapped in a ByteString without copying.
+    This reduces the embedded tables from about 3.6 MB to 0.5 MB.
+    Decoded collations are identical to the old ones, and first use
+    allocates about half as much.
+
 ## 0.1.4
 
   * Update to Unicode 16.0.0 (#21).  `data/allkeys.txt`,
